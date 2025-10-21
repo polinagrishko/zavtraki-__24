@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Оформление заказа - Food Delivery{% endblock %}
+
+{% block extra_head %}
+<style>
+    #map {
+        height: 400px;
+        width: 100%;
+        margin-bottom: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <h2>Оформление заказа</h2>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Геолокация</h5>
+                <div id="map"></div>
+                <button class="btn btn-primary mb-3" onclick="getLocation()">
+                    Определить мое местоположение
+                </button>
+                <p id="location-status"></p>
+            </div>
+        </div>
+
+        <form method="post" id="order-form">
+            {% csrf_token %}
+            {{ form|crispy }}
+            <input type="hidden" name="latitude" id="latitude">
+            <input type="hidden" name="longitude" id="longitude">
+            <button type="submit" class="btn btn-success btn-lg">Подтвердить заказ</button>
+        </form>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Ваш заказ</h5>
+            </div>
+            <div class="card-body">
+                <!-- Здесь отображаются товары из корзины -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let map;
+let marker;
+
+function initMap() {
+    // Инициализация карты с центром по умолчанию
+    map = new google.maps.Map(document.getElementById('map'), {
+        center: {lat: 55.7558, lng: 37.6173}, // Москва
+        zoom: 12
+    });
+
+    // Добавляем обработчик клика по карте
+    map.addListener('click', function(e) {
+        placeMarker(e.latLng);
+        updateFormFields(e.latLng);
+    });
+}
+
+function placeMarker(location) {
+    if (marker) {
+        marker.setMap(null);
+    }
+
+    marker = new google.maps.Marker({
+        position: location,
+        map: map
+    });
+
+    map.panTo(location);
+}
+
+function updateFormFields(latLng) {
+    document.getElementById('latitude').value = latLng.lat();
+    document.getElementById('longitude').value = latLng.lng();
+}
+
+function getLocation() {
+    const status = document.getElementById('location-status');
+
+    if (navigator.geolocation) {
+        status.textContent = 'Определяем местоположение...';
+
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                const latLng = new google.maps.LatLng(lat, lng);
+
+                placeMarker(latLng);
+                updateFormFields(latLng);
+
+                status.textContent = 'Местоположение определено!';
+                status.className = 'text-success';
+            },
+            function(error) {
+                status.textContent = 'Ошибка определения местоположения: ' + error.message;
+                status.className = 'text-danger';
+            }
+        );
+    } else {
+        status.textContent = 'Геолокация не поддерживается вашим браузером';
+        status.className = 'text-danger';
+    }
+}
+
+// Загружаем Google Maps API
+function loadGoogleMaps() {
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY&callback=initMap`;
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+}
+
+// Загружаем карту при загрузке страницы
+window.onload = loadGoogleMaps;
+</script>
+{% endblock %}
